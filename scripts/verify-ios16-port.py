@@ -10,7 +10,7 @@ F={p: (ROOT/p).read_text() for p in [
  'project-ios16.yml','project.yml','CarCanvas/Features/Backend/WQAccess.swift',
  'CarCanvas/Features/Backend/ContainerResolver.swift','CarCanvas/Features/Backend/NeoSpringView.swift',
  'CarCanvas/Features/Compatibility/WQCompatibility.swift','CarCanvas/Features/Wallpaper/CacheWriter.swift',
- 'CarCanvas/Features/Wallpaper/WallpaperService.swift','CarCanvas/Features/History/HistoryView.swift',
+ 'CarCanvas/Shared/Storage/CacheEditStore.swift','CarCanvas/Features/Wallpaper/WallpaperService.swift','CarCanvas/Features/History/HistoryView.swift',
  'CarCanvas/Features/Backend/CCDiagnosticReader.h','CarCanvas/Features/Backend/CCDiagnosticReader.m',
  'CarCanvas/Features/Backend/CCAppGroup.m','scripts/build-ios16-diagnostic.sh']}
 PROFILE='project-ios16.yml';WA='CarCanvas/Features/Backend/WQAccess.swift';CR='CarCanvas/Features/Backend/ContainerResolver.swift'
@@ -44,6 +44,7 @@ add('direct no private scanner',lambda f:all(x not in body(f[CR],'private func r
 add('direct listing budget',lambda f:'CCEntryLimit = 4096' in f['CarCanvas/Features/Backend/CCDiagnosticReader.m'] and '*count >= CCEntryLimit' in f['CarCanvas/Features/Backend/CCDiagnosticReader.m'] and 'systemUptime < deadline' in f[CR])
 add('direct exact target ID',lambda f:'probe.identifier == WQWhitelist.carPlayWallpaperBundleID' in body(f[CR],'private func resolveIOS16Direct()'))
 add('mutation gate fails on experiment',lambda f:'guard !isIOS16Build else' in body(f[COMP],'static func requireCacheMutationAllowed()'))
+add('reconcile uses diagnostic reader',lambda f:'Data(contentsOf: URL(fileURLWithPath: target.path))' not in f['CarCanvas/Shared/Storage/CacheEditStore.swift'] and 'WQAccess.shared.readCacheData(' in f['CarCanvas/Shared/Storage/CacheEditStore.swift'])
 for marker in ['func prepareRestores','private func apply(edit:','func overwrite(','func restore(','func clearCacheAndBackups()','private func writeVerified(']:
  add('mutation guard '+marker,lambda f,m=marker:'try WQCompatibility.requireCacheMutationAllowed()' in body(f[CW],m))
 add('reload disabled',lambda f:'if !WQCompatibility.isIOS16Build {\n            webView.loadHTMLString' in f['CarCanvas/Features/Backend/NeoSpringView.swift'])

@@ -298,7 +298,10 @@ final class CacheEditStore: ObservableObject {
             for target in snapshot.applied {
                 guard let expected = target.contentDigest,
                       files.contains(where: { $0.path == target.path && $0.byteCount <= 256 * 1024 * 1024 }),
-                      let data = try? Data(contentsOf: URL(fileURLWithPath: target.path)),
+                      let data = try? WQAccess.shared.readCacheData(
+                    at: target.path,
+                    containerPath: resolved.containerPath
+                ),
                       Self.digest(data) == expected else { continue }
                 matching.insert(target)
             }
