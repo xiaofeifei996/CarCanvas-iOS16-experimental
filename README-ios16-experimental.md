@@ -2,6 +2,8 @@
 
 This is an independent, **unvalidated** source adaptation of [LinkPass888/CarCanvas](https://github.com/LinkPass888/CarCanvas), based on tag `v2.0.2`, source commit `a8677d39993be7efb2323e0a56897dc55aae22a3`. It is not an upstream release and has no upstream endorsement. Original copyrights, GPL licence and vendored notices remain intact. The unchanged upstream READMEs below describe the original newer-system backend, not iOS 16 support.
 
+This standalone repository publishes a self-contained snapshot of the documented source commit; it does not include or rewrite the upstream Git history.
+
 ## Scope
 
 The original v2.0.2 release targets iOS 26 and has a strong dependency on `libswift_DarwinFoundation1.dylib`. Changing Info.plist or re-signing does not fix that dependency. This experiment rebuilds from source with an iOS 16 deployment target and an Xcode 16.4 / iOS 18.5 SDK toolchain; its output must pass a separate dependency/minimum-OS audit. Building with that SDK alone is **not** a guarantee of iOS 16 launch or ABI compatibility.
@@ -21,7 +23,7 @@ On macOS with Xcode 16.4 selected, XcodeGen and Python 3:
 bash scripts/build-ios16-diagnostic.sh
 ```
 
-The dedicated `.github/workflows/ios16-diagnostic.yml` workflow runs **only by explicit manual dispatch**. Push to the experimental branch does not invoke it. The original upstream workflow is retained; do not push `main` or `v*` tags if you only intend a diagnostic build.
+The dedicated `.github/workflows/ios16-diagnostic.yml` workflow runs on push **only to `port/ios16-trollstore-experimental`**, and also permits explicit manual dispatch. This branch-scoped push trigger bootstraps workflow registration in this new repository; it does not enable builds on upstream or other branches. The original upstream workflow is retained; do not push `main` or `v*` tags if you only intend a diagnostic build.
 
 The build script runs source checks, compiles, injects localizations, ad-hoc signs the app, verifies that signature, and audits all detected Mach-O images before packaging. The diagnostic IPA and audit are published only if the structural gate passes. No personal certificate, provisioning profile or signing secret is required. TrollStore and device trust remain separate from this ad-hoc signature check.
 

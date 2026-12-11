@@ -2,6 +2,8 @@ name: iOS 16 read-only diagnostic
 
 on:
   workflow_dispatch:
+  push:
+    branches: [port/ios16-trollstore-experimental]
 
 permissions:
   contents: read
