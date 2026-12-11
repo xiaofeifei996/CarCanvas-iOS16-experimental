@@ -1,0 +1,19 @@
+# Opt-in diagnostic profile. The normal project.yml remains unchanged.
+include:
+  - project.yml
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CARCANVAS_IOS16_TROLLSTORE"
+    ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: YES
+targets:
+  CarCanvas:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.carcanvas.ios16
+        CODE_SIGN_ENTITLEMENTS: config/IOS16Diagnostic.entitlements
+        CURRENT_PROJECT_VERSION: "4001"
+        MARKETING_VERSION: "2.0.2"

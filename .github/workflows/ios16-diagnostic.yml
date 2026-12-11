@@ -1,0 +1,64 @@
+name: iOS 16 read-only diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios16-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and audit iOS 16 diagnostic
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Record exact source and toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts-ios16
+          {
+            git rev-parse HEAD
+            xcode-select -p
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+          } | tee artifacts-ios16/build-identity.txt
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = '18.5'
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Build opt-in diagnostic and audit dependencies
+        run: bash scripts/build-ios16-diagnostic.sh
+      - name: Upload diagnostic IPA and audit
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CarCanvas-ios16-readonly-${{ github.sha }}
+          path: artifacts-ios16/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Collect build logs
+        if: always()
+        run: |
+          mkdir -p diagnostic-build-logs
+          shopt -s nullglob
+          for dir in "${TMPDIR:-/tmp}"/carcanvas-ios16.*; do
+            for file in xcodebuild.log build-settings.json codesign.log signed-entitlements.plist ios16-binary-audit.json; do
+              if [[ -f "$dir/$file" ]]; then cp "$dir/$file" "diagnostic-build-logs/$file"; fi
+            done
+          done
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CarCanvas-ios16-build-logs-${{ github.sha }}
+          path: |
+            diagnostic-build-logs/
+            artifacts-ios16/build-identity.txt
+          if-no-files-found: warn
+          retention-days: 14
