@@ -1,3 +1,4 @@
+#if !CARCANVAS_IOS16_TROLLSTORE
 import SwiftUI
 
 @main
@@ -37,3 +38,4 @@ struct CarCanvasApp: App {
         }
     }
 }
+#endif

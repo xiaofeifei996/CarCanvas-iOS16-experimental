@@ -44,16 +44,9 @@ jobs:
           path: artifacts-ios16/
           if-no-files-found: error
           retention-days: 14
-      - name: Collect build logs
+      - name: Prepare build log artifact directory
         if: always()
-        run: |
-          mkdir -p diagnostic-build-logs
-          shopt -s nullglob
-          for dir in "${TMPDIR:-/tmp}"/carcanvas-ios16.*; do
-            for file in xcodebuild.log build-settings.json codesign.log signed-entitlements.plist ios16-binary-audit.json; do
-              if [[ -f "$dir/$file" ]]; then cp "$dir/$file" "diagnostic-build-logs/$file"; fi
-            done
-          done
+        run: mkdir -p diagnostic-build-logs
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v7

@@ -8,15 +8,26 @@ for cmd in xcodebuild xcodegen codesign python3; do
   command -v "$cmd" >/dev/null || { echo "Required command missing: $cmd" >&2; exit 1; }
 done
 [ "$(uname -s)" = Darwin ] || { echo 'macOS with Xcode is required' >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo 'Refusing to build from a dirty source tree' >&2; exit 1; }
 python3 scripts/verify-repository.py
 python3 scripts/verify-ios16-port.py
+python3 scripts/verify-ios16-boot.py
 python3 scripts/test-ios16-audit.py
 BUILD_COMMIT="$(git rev-parse HEAD)"
 # Generate the project in a separate source snapshot, never over the user's project.
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/carcanvas-ios16.XXXXXX")"
 OUT="$ROOT/artifacts-ios16"
 mkdir -p "$OUT"
-trap 'echo "Build workspace retained for inspection: $WORK"' EXIT
+collect_logs() {
+  if [ -d "$WORK" ]; then
+    mkdir -p "$ROOT/diagnostic-build-logs"
+    for file in xcodebuild.log build-settings.json codesign.log codesign-verify.log signed-entitlements.plist ios16-binary-audit.json; do
+      [ ! -f "$WORK/$file" ] || cp "$WORK/$file" "$ROOT/diagnostic-build-logs/$file"
+    done
+  fi
+  echo "Build workspace retained for inspection: $WORK"
+}
+trap 'status=$?; trap - EXIT; collect_logs; exit "$status"' EXIT
 python3 - "$ROOT" "$WORK/Source" <<'PY'
 import pathlib, shutil, subprocess, sys
 root, destination = map(pathlib.Path, sys.argv[1:])
@@ -40,10 +51,12 @@ import json, sys
 rows = [r['buildSettings'] for r in json.load(open(sys.argv[1])) if r.get('target') == 'CarCanvas']
 if len(rows) != 1: raise SystemExit('Expected one CarCanvas build-settings entry')
 s = rows[0]
-for key, expected in {'IPHONEOS_DEPLOYMENT_TARGET':'16.0', 'PRODUCT_BUNDLE_IDENTIFIER':'com.carcanvas.ios16', 'CODE_SIGN_ENTITLEMENTS':'config/IOS16Diagnostic.entitlements', 'ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES':'YES'}.items():
+for key, expected in {'IPHONEOS_DEPLOYMENT_TARGET':'16.0', 'PRODUCT_BUNDLE_IDENTIFIER':'com.carcanvas.ios16', 'CODE_SIGN_ENTITLEMENTS':'config/IOS16Diagnostic.entitlements', 'ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES':'YES', 'CURRENT_PROJECT_VERSION':'4002'}.items():
     if s.get(key) != expected: raise SystemExit(f'Unexpected {key}: {s.get(key)!r}')
 if 'CARCANVAS_IOS16_TROLLSTORE' not in s.get('SWIFT_ACTIVE_COMPILATION_CONDITIONS','').split():
-    raise SystemExit('Experimental compile flag missing from effective settings')
+    raise SystemExit('Experimental Swift compile flag missing from effective settings')
+if 'CARCANVAS_IOS16_TROLLSTORE=1' not in s.get('GCC_PREPROCESSOR_DEFINITIONS','').split():
+    raise SystemExit('Experimental C compile flag missing from effective settings')
 PY
 xcodebuild -project CarCanvas.xcodeproj -scheme CarCanvas -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$WORK/DerivedData" \
@@ -58,6 +71,8 @@ for lang in en ja zh-Hans; do
   done
 done
 /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName CarCanvas 16 Test' "$APP/Info.plist"
+/usr/libexec/PlistBuddy -c 'Add :UIFileSharingEnabled bool true' "$APP/Info.plist"
+/usr/libexec/PlistBuddy -c 'Add :LSSupportsOpeningDocumentsInPlace bool true' "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CarCanvasBuildCommit string $BUILD_COMMIT" "$APP/Info.plist"
 /usr/libexec/PlistBuddy -c 'Add :CarCanvasDiagnosticReadOnly bool true' "$APP/Info.plist"
 # Xcode may embed compatibility Swift libraries. Sign nested images first.
@@ -71,7 +86,14 @@ for p in sorted(app.rglob('*')):
 PY
 codesign --force --sign - --generate-entitlement-der \
   --entitlements config/IOS16Diagnostic.entitlements "$APP"
-codesign --verify --deep --strict "$APP"
+if codesign --verify --deep --strict --verbose=2 "$APP" > "$WORK/codesign-verify.log" 2>&1; then
+  echo 'codesign_verify_exit=0' >> "$WORK/codesign-verify.log"
+else
+  status=$?
+  echo "codesign_verify_exit=$status" >> "$WORK/codesign-verify.log"
+  cat "$WORK/codesign-verify.log" >&2
+  exit "$status"
+fi
 codesign -d --entitlements :- "$APP" > "$WORK/signed-entitlements.plist" 2> "$WORK/codesign.log"
 python3 scripts/audit-ios16-app.py --app "$APP" --entitlements "$WORK/signed-entitlements.plist" \
   --report "$WORK/ios16-binary-audit.json"

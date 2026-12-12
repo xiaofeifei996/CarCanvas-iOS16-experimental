@@ -35,6 +35,14 @@ python3 scripts/audit-ios16-app.py --app path/to/CarCanvas.app
 
 The first two commands are repository/source and synthetic-parser checks, **not Swift runtime tests**. The binary audit rejects too-new minimum versions, unsupported image formats, unresolved bundled strong dependencies and the known missing Swift library; it is deliberately not a full catalogue of iOS 16 system symbols.
 
+## Build 4002: staged startup diagnostic
+
+The experimental build now uses a UIKit `UIApplicationDelegate` and a plain UIKit page instead of immediately constructing the original SwiftUI `App`/`WindowGroup`. It does not automatically initialize the original settings/history singletons or start a container scan. Three explicit tests construct a minimal SwiftUI Text, run the read-only resolver, or open the original interface. Opening the original interface can start its existing read tasks; closing it does not guarantee cancellation of those tasks.
+
+Independent stage logging records only fixed stage names, timestamps and process IDs. Early pre-prepare records stay in bounded C memory; persistence is attempted only after entering the delegate and validating the fixed app identifier in the data-container metadata. If validation fails, file logging stays unavailable rather than trusting an arbitrary HOME path. Successful logs use the fixed `Documents/carcanvas-boot.log` with a 128 KiB rollover cap, not unlimited history. No lifecycle callback clears it. Synchronous filesystem I/O can still delay startup. No persisted log does **not** distinguish pre-entry failure, validation refusal, protected files, I/O failure or system launch rejection. This is a diagnostic build, not a proven crash fix.
+
+Use TrollStore to update `com.carcanvas.ios16`; confirm **2.0.2 / build 4002** and the displayed source commit. First open only the UIKit page and share its stage log. Then test minimal SwiftUI, return and test the manual resolver, and open the original interface last. If it exits, reopen the diagnostic page and share the accumulated stage text. The diagnostic build enables Files sharing so the fixed log may also be exported from its own Documents when available. Do not uninstall merely to retrieve logs: uninstalling may remove the container and log. An exit before persistence setup can still leave no new file.
+
 ## Required device validation
 
 No device launch, sandbox grant, cache read, write, restore or reload success is implied. First validate cold launch and retrieve logs, then exact container discovery and cache preview on iOS 16. Test photo selection/crop and cancellation, local history/export and both supported/unsupported experimental OS states. Do not enable system writes until an independently reviewed write/rollback design and device read-access evidence are available. Back up data before installing experimental software.

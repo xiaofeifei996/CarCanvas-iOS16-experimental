@@ -11,3 +11,4 @@
 #include "worse_query.h"
 #include "pathleak.h"
 #include "CCDiagnosticReader.h"
+#include "CCBootTrace.h"
